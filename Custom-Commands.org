@@ -1,0 +1,126 @@
+Feel free to add custom loop commands that you find useful.
+
+-----
+
+* An Example
+** A Small Example
+   :PROPERTIES:
+   :CUSTOM_ID: a-small-example
+   :END:
+
+   To implement a custom loop body command, =loopy= needs two pieces of
+   information:
+   1. The keyword that names your command
+   2. The parsing function that can turn uses of your command into instructions.
+
+   Importantly, your custom commands cannot share a name.
+
+   For example, say that you're tired of typing out
+   =(do (message "Hello, %s" first last))= and would prefer to instead use
+   =(greet FIRST [LAST])=.  This only requires pushing code into the main
+   loopy body, so the definition of the parsing function is quite simple.
+
+   #+BEGIN_SRC emacs-lisp
+     (cl-defun my-loopy-greet-command-parser ((_ first &optional last))
+       "Greet one with first name FIRST and optional last name LAST."
+       `((loopy--main-body . (if ,last
+                                 (message "Hello, %s %s" ,first ,last)
+                               (message "Hello, %s" ,first)))))
+   #+END_SRC
+
+   =loopy= will pass the entire command expression to the parsing function, and
+   expects back a list of instructions.
+
+   To tell =loopy= about this function, add it and the command name =greet= to
+   the variable =loopy-custom-command-parsers=.
+
+   #+BEGIN_SRC emacs-lisp
+     (add-to-list 'loopy-custom-command-parsers
+                  '(greet . my-loopy-greet-command-parser))
+   #+END_SRC
+
+   After that, you can use your custom command in the loop body.
+
+   #+BEGIN_SRC emacs-lisp
+     (loopy ((list name '(("John" "Deer") ("Jane" "Doe") ("Jimmy")))
+             (greet (car name) (cadr name))))
+   #+END_SRC
+
+   By running =M-x pp-macroexpand-last-sexp= on the above expression, you can
+   see that it expands to do what we want, as expected.
+
+   #+BEGIN_SRC emacs-lisp
+     (let ((g815 '(("John" "Deer")
+                   ("Jane" "Doe")
+                   ("Jimmy")))
+           (name nil))
+       (while (consp g815)
+         (setq name (car g815))
+         (if (cadr name)
+             (message "Hello, %s %s"
+                      (car name) (cadr name))
+           (message "Hello, %s" (car name)))
+         (setq g815 (cdr g815)))
+       nil)
+   #+END_SRC
+
+** A Slightly More Complicated Example
+   :PROPERTIES:
+   :CUSTOM_ID: a-slightly-more-complicated-example
+   :END:
+
+   Lets say we want to emulate =cl-loop='s =always= clause, which causes the
+   loop to return =nil= if an expression evaluates to =nil= and =t= otherwise.
+
+   Here is an example:
+
+   #+BEGIN_SRC emacs-lisp
+     (cl-loop for i in (number-sequence 1 9) always (< i 10)) ; => t
+   #+END_SRC
+
+   Without a custom command, you could translate this using the following.
+
+   #+BEGIN_SRC emacs-lisp
+     (loopy ((list i (number-sequence 1 9))
+             (unless (< i 10) (return nil)))
+            (else-do (cl-return t)))
+   #+END_SRC
+
+   While its meaning is clear, this approach is certainly wordier.  Here's how
+   you could do it with a custom command:
+
+   #+BEGIN_SRC emacs-lisp
+     (cl-defun my--loopy-always-command-parser ((_ &rest conditions))
+       "Parse a command of the form `(always [CONDITIONS])'.
+     If any condition is `nil', `loopy' should immediately return nil.
+     Otherwise, `loopy' should return t."
+       (let (instructions)
+         ;; Return t if loop completes successfully.
+         (push `(loopy--after-do . (cl-return t)) instructions)
+         ;; Check all conditions at the end of the loop body, forcing an exit if any
+         ;; evaluate to nil.  Since the default return value of the macro is nil, we
+         ;; don’t need to do anything else.
+         ;;
+         ;; NOTE: We must not add anything to `loopy--final-return', since that
+         ;;       would override the value of any early returns.
+         (dolist (condition conditions)
+           (push `(loopy--post-conditions . ,condition) instructions))
+         instructions))
+
+     (add-to-list 'loopy-custom-command-parsers
+                  (cons 'always #'my--loopy-always-command-parser))
+
+     ;; One condition: => t
+     (loopy ((list i (number-sequence 1 9)) (always (< i 10))))
+
+     ;; Two conditions: => nil
+     (loopy ((list i (number-sequence 1 9))
+             (list j '(2 4 6 8 9))
+             (always (< i 10) (cl-evenp j))))
+   #+END_SRC
+
+   This command (and equivalents of the =never= and =thereis= clauses) aren’t
+   provided by default on the assumption that modifying values normally derived
+   from macro arguments might prove confusing and unexpected.
+
+
