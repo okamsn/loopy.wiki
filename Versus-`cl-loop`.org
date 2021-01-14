@@ -5,6 +5,10 @@
   - [[#iteration-clauses][Iteration Clauses]]
   - [[#accumulation-clauses][Accumulation Clauses]]
   - [[#other-clauses][Other Clauses]]
+- [[#speed-comparisons][Speed Comparisons]]
+  - [[#iteration-clauses-1][Iteration Clauses]]
+  - [[#accumulation-clauses-1][Accumulation Clauses]]
+  - [[#destructuring][Destructuring]]
 
 * Why =loopy=?
   :PROPERTIES:
@@ -264,3 +268,186 @@
    | =finally return EXPR=  | =(finally-return EXPR)= as a macro argument |
    | =do EXPRS=             | =(do EXPRS)= as a loop command              |
    | =return EXPR=          | =(return EXPR)= as a loop command           |
+
+* Speed Comparisons
+
+  #+begin_center
+  *NOTE*: This section is still a work in progress.
+  #+end_center
+
+  =loopy= tries to follow the same logic as =cl-loop=, but in being more
+  flexible in some cases, it cannot always implement concepts as efficiently as
+  =cl-loop=.  However, for general cases, they should be more or less the same.
+
+  These comparisons are made using macros listed in user Alphapapa’s useful
+  [[https://github.com/alphapapa/emacs-package-dev-handbook#benchmarking][Emacs Package Dev Handbook]].  For completeness, they are copied below.
+
+  #+begin_src emacs-lisp :result silent
+    (require 'cl-lib)
+
+    ;;;###autoload
+    (cl-defmacro bench (&optional (times 100000) &rest body)
+      "Call `benchmark-run-compiled' on BODY with TIMES iterations, returning list suitable for Org source block evaluation.
+    Garbage is collected before calling `benchmark-run-compiled' to
+    avoid counting existing garbage which needs collection."
+      (declare (indent defun))
+      `(progn
+         (garbage-collect)
+         (list '("Total runtime" "# of GCs" "Total GC runtime")
+               'hline
+               (benchmark-run-compiled ,times
+                 (progn
+                   ,@body)))))
+
+    ;; TODO: Consider not using `-on' here to avoid the extra dependency.
+    (require 'dash-functional)
+
+    ;;;###autoload
+    (cl-defmacro bench-multi (&key (times 1) forms ensure-equal raw)
+      "Return Org table as a list with benchmark results for FORMS.
+    Runs FORMS with `benchmark-run-compiled' for TIMES iterations.
+
+    When ENSURE-EQUAL is non-nil, the results of FORMS are compared,
+    and an error is raised if they aren't `equal'. If the results are
+    sequences, the difference between them is shown with
+    `seq-difference'.
+
+    When RAW is non-nil, the raw results from
+    `benchmark-run-compiled' are returned instead of an Org table
+    list.
+
+    If the first element of a form is a string, it's used as the
+    form's description in the bench-multi-results; otherwise, forms
+    are numbered from 0.
+
+    Before each form is run, `garbage-collect' is called."
+      ;; MAYBE: Since `bench-multi-lexical' byte-compiles the file, I'm not sure if
+      ;; `benchmark-run-compiled' is necessary over `benchmark-run', or if it matters.
+      (declare (indent defun))
+      (let*((keys (gensym "keys"))
+            (result-times (gensym "result-times"))
+            (header '(("Form" "x faster than next" "Total runtime" "# of GCs" "Total GC runtime")
+                      hline))
+            ;; Copy forms so that a subsequent call of the macro will get the original forms.
+            (forms (cl-copy-list forms))
+            (descriptions (cl-loop for form in forms
+                                   for i from 0
+                                   collect (if (stringp (car form))
+                                               (prog1 (car form)
+                                                 (setf (nth i forms) (cadr (nth i forms))))
+                                             i))))
+        `(unwind-protect
+             (progn
+               (defvar bench-multi-results nil)
+               (let* ((bench-multi-results (make-hash-table))
+                      (,result-times (sort (list ,@(cl-loop for form in forms
+                                                            for i from 0
+                                                            for description = (nth i descriptions)
+                                                            collect `(progn
+                                                                       (garbage-collect)
+                                                                       (cons ,description
+                                                                             (benchmark-run-compiled ,times
+                                                                               ,(if ensure-equal
+                                                                                    `(puthash ,description ,form bench-multi-results)
+                                                                                  form))))))
+                                           (lambda (a b)
+                                             (< (cl-second a) (cl-second b))))))
+                 ,(when ensure-equal
+                    `(cl-loop with ,keys = (hash-table-keys bench-multi-results)
+                              for i from 0 to (- (length ,keys) 2)
+                              unless (equal (gethash (nth i ,keys) bench-multi-results)
+                                            (gethash (nth (1+ i) ,keys) bench-multi-results))
+                              do (if (sequencep (gethash (car (hash-table-keys bench-multi-results)) bench-multi-results))
+                                     (let* ((k1) (k2)
+                                            ;; If the difference in one order is nil, try in other order.
+                                            (difference (or (setq k1 (nth i ,keys)
+                                                                  k2 (nth (1+ i) ,keys)
+                                                                  difference (seq-difference (gethash k1 bench-multi-results)
+                                                                                             (gethash k2 bench-multi-results)))
+                                                            (setq k1 (nth (1+ i) ,keys)
+                                                                  k2 (nth i ,keys)
+                                                                  difference (seq-difference (gethash k1 bench-multi-results)
+                                                                                             (gethash k2 bench-multi-results))))))
+                                       (user-error "Forms' bench-multi-results not equal: difference (%s - %s): %S"
+                                                   k1 k2 difference))
+                                   ;; Not a sequence
+                                   (user-error "Forms' bench-multi-results not equal: %s:%S %s:%S"
+                                               (nth i ,keys) (nth (1+ i) ,keys)
+                                               (gethash (nth i ,keys) bench-multi-results)
+                                               (gethash (nth (1+ i) ,keys) bench-multi-results)))))
+                 ;; Add factors to times and return table
+                 (if ,raw
+                     ,result-times
+                   (append ',header
+                           (bench-multi-process-results ,result-times)))))
+           (unintern 'bench-multi-results nil))))
+
+    (defun bench-multi-process-results (results)
+      "Return sorted RESULTS with factors added."
+      (setq results (sort results (-on #'< #'cl-second)))
+      (cl-loop with length = (length results)
+               for i from 0 to (1- length)
+               for description = (car (nth i results))
+               for factor = (if (< i (1- length))
+                                (format "%.2f" (/ (cl-second (nth (1+ i) results))
+                                                  (cl-second (nth i results))))
+                              "slowest")
+               collect (append (list description factor)
+                               (list (format "%.6f" (cl-second (nth i results)))
+                                     (cl-third (nth i results))
+                                     (if (> (cl-fourth (nth i results)) 0)
+                                         (format "%.6f" (cl-fourth (nth i results)))
+                                       0)))))
+  #+end_src
+
+** Iteration Clauses
+
+
+** Accumulation Clauses
+
+   ~cl-loop~ uses special considerations for =append= and =collect=, using
+   ~append~, ~nconc~, or a combination of ~push~ and ~nreverse~ depending on how
+   variables are being declared and used.  ~loopy~ is currently much simpler,
+   using ~push~ and ~nreverse~ when no explicitly variable is given (as in
+   ~(collect some-val)~) and the using the named function otherwise.
+
+   #+begin_src emacs-lisp
+     (let ((l (number-sequence 1 100)))
+       (bench-multi
+         :times 1000
+         :forms (("cl-loop" (cl-loop for i in l
+                                     collect i))
+                 ("loopy" (loopy ((list i l)
+                                  (collect i)))))))
+   #+end_src
+
+   #+RESULTS:
+   | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+   |---------+--------------------+---------------+----------+------------------|
+   | loopy   | 1.03               |      0.005255 |        0 |                0 |
+   | cl-loop | slowest            |      0.005410 |        0 |                0 |
+
+** Destructuring
+
+   #+begin_src emacs-lisp
+     (bench-multi
+       :times 1000
+       :forms (("cl-loop" (cl-loop for (i . j) in '((1 2 3) (4 5 6))
+                                   collect i
+                                   collect j))
+               ;; NOTE: In `loopy', using "(collect i) (collect j)" would collect
+               ;;       into two different implicit return variables.  If you want to
+               ;;       use the same variable, you need to give it explicitly.
+               ;;       Therefore, to do the same thing as `cl-loop' in this case, we
+               ;;       need to use `push-into' instead of `collect'.
+               ("loopy" (loopy ((list (i . j) '((1 2 3) (4 5 6)))
+                                (push-into my-coll i)
+                                (push-into my-coll j))
+                               (return (nreverse my-coll))))))
+   #+end_src
+
+   #+RESULTS:
+   | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+   |---------+--------------------+---------------+----------+------------------|
+   | loopy   | 1.02               |      0.000441 |        0 |                0 |
+   | cl-loop | slowest            |      0.000450 |        0 |                0 |
