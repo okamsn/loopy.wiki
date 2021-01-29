@@ -276,7 +276,8 @@
 * Speed Comparisons
 
   #+begin_center
-  *NOTE*: This section is still a work in progress.
+  *NOTE*: This section is still a work in progress.  It can/should probably be expanded
+  to compare to several other approaches.
   #+end_center
 
   =loopy= tries to follow the same logic as =cl-loop=, but in being more
@@ -409,30 +410,153 @@
 
 ** Accumulation Clauses
 
-   ~cl-loop~ uses special considerations for =append= and =collect=, using
-   ~append~, ~nconc~, or a combination of ~push~ and ~nreverse~ depending on how
-   variables are being declared and used.  ~loopy~ is currently much simpler,
-   using ~push~ and ~nreverse~ when no explicitly variable is given (as in
-   ~(collect some-val)~) and the using the named function otherwise.
+   - =append= and =collect=:
 
-   #+begin_src emacs-lisp
-     (let ((l (number-sequence 1 100)))
-       (bench-multi
-         :times 1000
-         :forms (("cl-loop" (cl-loop for i in l
-                                     collect i))
-                 ("loopy" (loopy ((list i l)
-                                  (collect i)))))))
-   #+end_src
+     ~cl-loop~ uses special considerations for =append= and =collect=, using
+     ~append~, ~nconc~, or a combination of ~push~ and ~nreverse~ depending on how
+     variables are being declared and used.  ~loopy~ is currently much simpler,
+     using ~push~ and ~nreverse~ when no explicitly variable is given (as in
+     ~(collect some-val)~) and the using the named function otherwise.
 
-   #+RESULTS:
-   | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-   |---------+--------------------+---------------+----------+------------------|
-   | loopy   | 1.03               |      0.005255 |        0 |                0 |
-   | cl-loop | slowest            |      0.005410 |        0 |                0 |
+     #+begin_src emacs-lisp
+       (let ((l (number-sequence 1 100)))
+         (bench-multi
+           :times 1000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       collect i))
+                   ("loopy" (loopy ((list i l)
+                                    (collect i)))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | loopy   | 1.03               |      0.005255 |        0 |                0 |
+     | cl-loop | slowest            |      0.005410 |        0 |                0 |
+
+   - =concat=:
+
+     This difference might be because ~cl-loop~ uses ~cl-callf~, while ~loopy~
+     currently uses ~concat~ and ~setq~ in all cases.
+
+     #+begin_src emacs-lisp
+       (let* ((l (split-string "my-string" "" 'omit-nulls)))
+         (bench-multi
+          :times 1000
+          :forms (("cl-loop" (cl-loop for i in l
+                                      concat i))
+                  ("loopy" (loopy ((list i l)
+                                   (concat i)))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | cl-loop | 1.20               |      0.001419 |        0 |                0 |
+     | loopy   | slowest            |      0.001697 |        0 |                0 |
+
+   - =vconcat=:
+
+     #+begin_src emacs-lisp
+       (let* ((l (make-list 10 (number-sequence 1 100))))
+         (bench-multi
+           :times 1000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       vconcat i))
+                   ("loopy" (loopy ((list i l)
+                                    (vconcat i)))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | cl-loop | 1.00               |      0.032856 |        0 |                0 |
+     | loopy   | slowest            |      0.032871 |        0 |                0 |
+
+   - =count=:
+
+     #+begin_src emacs-lisp
+       (let* ((l (mapcar #'cl-evenp (number-sequence 1 1000))))
+         (bench-multi
+           :times 10000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       count i))
+                   ("loopy" (loopy ((list i l)
+                                    (count i))))
+                   ("cl-count" (cl-count t l))
+                   ("cl-count-if" (cl-count-if #'identity l))
+                   ("seq-count" (seq-count #'identity l))
+                   ("-count" (-count #'identity l)))))
+     #+end_src
+
+     #+RESULTS:
+     | Form        | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |-------------+--------------------+---------------+----------+------------------|
+     | -count      |               1.55 |      0.238401 |        0 |                0 |
+     | cl-loop     |               1.03 |      0.369262 |        0 |                0 |
+     | loopy       |               1.03 |      0.378889 |        0 |                0 |
+     | cl-count    |               1.65 |      0.389203 |        0 |                0 |
+     | cl-count-if |               1.19 |      0.641331 |        0 |                0 |
+     | seq-count   |            slowest |      0.762337 |        0 |                0 |
+
+   - =sum=:
+
+     #+begin_src emacs-lisp
+       (let* ((l (number-sequence 1 1000)))
+         (bench-multi
+           :times 10000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       sum (1+ i)))
+                   ("loopy" (loopy ((list i l)
+                                    (sum (1+ i))))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | loopy   | 1.01               |      0.584597 |        0 |                0 |
+     | cl-loop | slowest            |      0.589518 |        0 |                0 |
+
+   - =maximize=:
+
+     #+begin_src emacs-lisp
+       (let* ((l (number-sequence 1 1000)))
+         (bench-multi
+           :times 10000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       maximize i))
+                   ("loopy" (loopy ((list i l)
+                                    (max i)))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | loopy   | 1.13               |      0.584099 |        0 |                0 |
+     | cl-loop | slowest            |      0.660550 |        0 |                0 |
+
+   - =minimize=:
+
+
+     #+begin_src emacs-lisp
+       (let* ((l (number-sequence 1 1000)))
+         (bench-multi
+           :times 10000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       minimize i))
+                   ("loopy" (loopy ((list i l)
+                                    (min i)))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | loopy   | 1.14               |      0.597376 |        0 |                0 |
+     | cl-loop | slowest            |      0.680715 |        0 |                0 |
+
+
 
 ** Destructuring
-
    #+begin_src emacs-lisp
      (bench-multi
        :times 1000
