@@ -409,8 +409,8 @@
 ** For Clauses
 
    The following clauses don’t have exact equivalents in Loopy, but most can be
-   mimicked by using Emacs built-in functions and the =list= loop command.  See
-   the Translation section for the relevant function.
+   mimicked by using Emacs’s built-in functions and the =list= loop command.  See
+   the section [[#for-clauses][For Clauses]] under /Translating .../ for the relevant function.
    - =for VAR from EXPR1 to EXPR2 by EXPR3=
    - =for VAR being the symbols=
    - =for VAR being the hash-keys=
@@ -776,7 +776,6 @@
      | cl-loop | slowest            |      0.660550 |        0 |                0 |
 
    - =minimize=:
-
 
      #+begin_src emacs-lisp
        (let* ((l (number-sequence 1 1000)))
