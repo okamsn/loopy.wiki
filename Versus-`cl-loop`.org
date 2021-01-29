@@ -407,6 +407,70 @@
 
 ** Iteration Clauses
 
+   The clauses =always=, =never=, =thereis=, and =iter-by= are currently not
+   implemented in Loopy, but their usages can be matched with existing
+   (though currently less convenient) loop commands.
+
+   - =repeat=:
+
+     #+begin_src emacs-lisp
+       (bench-multi
+         :times 1000
+         :forms (("cl-loop" (cl-loop repeat 100))   ; Uses `>=' and `1-'.
+                 ("loopy" (loopy ((repeat 100)))))) ; Uses `<' and `1+'.
+     #+end_src
+
+     #+RESULTS:
+     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------+--------------------+---------------+----------+------------------|
+     | cl-loop | 1.03               |      0.002867 |        0 |                0 |
+     | loopy   | slowest            |      0.002954 |        0 |                0 |
+
+   - =while=:
+
+     =while= conditions in ~loopy~ are checked separately from the loops normal
+     continuance conditions in an ~if~ form.  In ~cl-loop~, they in the same
+     code section that sets variables in an ~and~ form.  This is probably the
+     cause of the speed difference.
+
+     #+begin_src emacs-lisp
+       (bench-multi
+         :times 10000
+         :forms (("cl-loop v1" (cl-loop while t repeat 100))
+                 ("loopy v1" (loopy ((while t) (repeat 100))))
+                 ;; Try opposite order.
+                 ("cl-loop v2" (cl-loop repeat 100 while t))
+                 ("loopy v2" (loopy ((repeat 100) (while t))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form       | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |------------+--------------------+---------------+----------+------------------|
+     | cl-loop v2 |               1.05 |      0.028047 |        0 |                0 |
+     | cl-loop v1 |               1.11 |      0.029580 |        0 |                0 |
+     | loopy v2   |               1.03 |      0.032949 |        0 |                0 |
+     | loopy v1   |            slowest |      0.034065 |        0 |                0 |
+
+   - =until=:
+
+     #+begin_src emacs-lisp
+       (bench-multi
+         :times 10000
+         :forms (("cl-loop v1" (cl-loop until nil repeat 100))
+                 ("loopy v1" (loopy ((until nil) (repeat 100))))
+                 ;; Try opposite order.
+                 ("cl-loop v2" (cl-loop repeat 100 until nil))
+                 ("loopy v2" (loopy ((repeat 100) (until nil))))))
+     #+end_src
+
+     #+RESULTS:
+     | Form       | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |------------+--------------------+---------------+----------+------------------|
+     | cl-loop v2 |               1.02 |      0.027976 |        0 |                0 |
+     | cl-loop v1 |               1.14 |      0.028576 |        0 |                0 |
+     | loopy v2   |               1.01 |      0.032519 |        0 |                0 |
+     | loopy v1   |            slowest |      0.032985 |        0 |                0 |
+
 
 ** Accumulation Clauses
 
