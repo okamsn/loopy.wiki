@@ -680,20 +680,24 @@
      currently uses ~concat~ and ~setq~ in all cases.
 
      #+begin_src emacs-lisp
-       (let* ((l (split-string "my-string" "" 'omit-nulls)))
+       (let ((l (make-list 100 (make-string 100 ?a))))
          (bench-multi
-          :times 1000
-          :forms (("cl-loop" (cl-loop for i in l
-                                      concat i))
-                  ("loopy" (loopy ((list i l)
-                                   (concat i)))))))
+           :times 10000
+           :forms (("cl-loop" (cl-loop for i in l
+                                       concat (capitalize i)))
+                   ("loopy" (loopy ((list i l)
+                                    (concat (capitalize i)))))
+                   ("mapconcat" (mapconcat #'capitalize l "")) ; C function.
+                   ("seq-macpcat" (seq-mapcat #'capitalize l 'string)))))
      #+end_src
 
      #+RESULTS:
-     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |---------+--------------------+---------------+----------+------------------|
-     | cl-loop | 1.20               |      0.001419 |        0 |                0 |
-     | loopy   | slowest            |      0.001697 |        0 |                0 |
+     | Form        | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |-------------+--------------------+---------------+----------+------------------|
+     | mapconcat   |               1.00 |      2.298754 |        0 |                0 |
+     | seq-macpcat |               3.62 |      2.301893 |        0 |                0 |
+     | loopy       |               1.02 |      8.341442 |        4 |         0.544723 |
+     | cl-loop     |            slowest |      8.539503 |        4 |         0.545793 |
 
    - =vconcat=:
 
@@ -702,16 +706,19 @@
          (bench-multi
            :times 1000
            :forms (("cl-loop" (cl-loop for i in l
-                                       vconcat i))
+                                       vconcat (cdr i)))
                    ("loopy" (loopy ((list i l)
-                                    (vconcat i)))))))
+                                    (vconcat (cdr i)))))
+                   ;; This concatenates once after the `cdr' of each list is gotten.
+                   ("seq-macpcat" (seq-mapcat #'cdr l 'vector)))))
      #+end_src
 
      #+RESULTS:
-     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |---------+--------------------+---------------+----------+------------------|
-     | cl-loop | 1.00               |      0.032856 |        0 |                0 |
-     | loopy   | slowest            |      0.032871 |        0 |                0 |
+     | Form        | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |-------------+--------------------+---------------+----------+------------------|
+     | seq-macpcat |               4.13 |      0.007493 |        0 |                0 |
+     | loopy       |               1.05 |      0.030979 |        0 |                0 |
+     | cl-loop     |            slowest |      0.032640 |        0 |                0 |
 
    - =count=:
 
@@ -748,14 +755,20 @@
            :forms (("cl-loop" (cl-loop for i in l
                                        sum (1+ i)))
                    ("loopy" (loopy ((list i l)
-                                    (sum (1+ i))))))))
+                                    (sum (1+ i)))))
+                   ("mapcar and apply" (apply #'+ (mapcar #'1+ l)))
+                   ("cl-reduce and apply" (cl-reduce #'+ (mapcar #'1+ l)))
+                   ("-reduce and apply" (-reduce #'+ (mapcar #'1+ l))))))
      #+end_src
 
      #+RESULTS:
-     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |---------+--------------------+---------------+----------+------------------|
-     | loopy   | 1.01               |      0.584597 |        0 |                0 |
-     | cl-loop | slowest            |      0.589518 |        0 |                0 |
+     | Form                | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |---------------------+--------------------+---------------+----------+------------------|
+     | mapcar and apply    |               1.31 |      0.432464 |        0 |                0 |
+     | loopy               |               1.05 |      0.565446 |        0 |                0 |
+     | cl-loop             |               1.18 |      0.591978 |        0 |                0 |
+     | -reduce and apply   |               1.65 |      0.699388 |        0 |                0 |
+     | cl-reduce and apply |            slowest |      1.153148 |        0 |                0 |
 
    - =maximize=:
 
@@ -764,16 +777,22 @@
          (bench-multi
            :times 10000
            :forms (("cl-loop" (cl-loop for i in l
-                                       maximize i))
+                                       maximize (1- i)))
                    ("loopy" (loopy ((list i l)
-                                    (max i)))))))
+                                    (max (1- i)))))
+                   ("mapcar and apply" (apply #'max (mapcar #'1- l)))
+                   ("mapcar and cl-reduce" (cl-reduce #'max (mapcar #'1- l)))
+                   ("mapcar and -reduce" (-reduce #'max (mapcar #'1- l))))))
      #+end_src
 
      #+RESULTS:
-     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |---------+--------------------+---------------+----------+------------------|
-     | loopy   | 1.13               |      0.584099 |        0 |                0 |
-     | cl-loop | slowest            |      0.660550 |        0 |                0 |
+     | Form                 | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |----------------------+--------------------+---------------+----------+------------------|
+     | mapcar and apply     |               1.17 |      0.505320 |        0 |                0 |
+     | loopy                |               1.29 |      0.591463 |        0 |                0 |
+     | mapcar and -reduce   |               1.35 |      0.761307 |        0 |                0 |
+     | cl-loop              |               1.20 |      1.028224 |        0 |                0 |
+     | mapcar and cl-reduce |            slowest |      1.233562 |        0 |                0 |
 
    - =minimize=:
 
@@ -782,39 +801,45 @@
          (bench-multi
            :times 10000
            :forms (("cl-loop" (cl-loop for i in l
-                                       minimize i))
+                                       minimize (1- i)))
                    ("loopy" (loopy ((list i l)
-                                    (min i)))))))
+                                    (min (1- i)))))
+                   ("mapcar and apply" (apply #'min (mapcar #'1- l)))
+                   ("mapcar and cl-reduce" (cl-reduce #'min (mapcar #'1- l)))
+                   ("mapcar and -reduce" (-reduce #'min (mapcar #'1- l))))))
      #+end_src
 
      #+RESULTS:
-     | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |---------+--------------------+---------------+----------+------------------|
-     | loopy   | 1.14               |      0.597376 |        0 |                0 |
-     | cl-loop | slowest            |      0.680715 |        0 |                0 |
+     | Form                 | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |----------------------+--------------------+---------------+----------+------------------|
+     | mapcar and apply     |               1.21 |      0.491284 |        0 |                0 |
+     | loopy                |               1.24 |      0.595057 |        0 |                0 |
+     | mapcar and -reduce   |               1.43 |      0.737828 |        0 |                0 |
+     | cl-loop              |               1.13 |      1.051751 |        0 |                0 |
+     | mapcar and cl-reduce |            slowest |      1.193562 |        0 |                0 |
 
 
 
 ** Destructuring
    #+begin_src emacs-lisp
-     (bench-multi
-       :times 1000
-       :forms (("cl-loop" (cl-loop for (i . j) in '((1 2 3) (4 5 6))
-                                   collect i
-                                   collect j))
-               ;; NOTE: In `loopy', using "(collect i) (collect j)" would collect
-               ;;       into two different implicit return variables.  If you want to
-               ;;       use the same variable, you need to give it explicitly.
-               ;;       Therefore, to do the same thing as `cl-loop' in this case, we
-               ;;       need to use `push-into' instead of `collect'.
-               ("loopy" (loopy ((list (i . j) '((1 2 3) (4 5 6)))
-                                (push-into my-coll i)
-                                (push-into my-coll j))
-                               (return (nreverse my-coll))))))
+     (let ((alist (cl-mapcar #'cons
+                             (number-sequence 0 1000)
+                             (number-sequence 2000 3000))))
+       (bench-multi
+         :times 10000
+         :forms (("cl-loop" (cl-loop for (i . j) in alist
+                                     collect (+ i j)))
+                 ("loopy" (loopy ((list (i . j) alist)
+                                  (collect (+ i j)))))
+                 ("pcase-lambda" (mapcar (pcase-lambda (`(,i . ,j)) (+ i j)) alist))
+                 ("-lambda" (mapcar (-lambda ((i . j)) (+ i j)) alist)))))
+
    #+end_src
 
    #+RESULTS:
-   | Form    | x faster than next | Total runtime | # of GCs | Total GC runtime |
-   |---------+--------------------+---------------+----------+------------------|
-   | loopy   | 1.02               |      0.000441 |        0 |                0 |
-   | cl-loop | slowest            |      0.000450 |        0 |                0 |
+   | Form         | x faster than next | Total runtime | # of GCs | Total GC runtime |
+   |--------------+--------------------+---------------+----------+------------------|
+   | cl-loop      |               1.12 |      0.790794 |        0 |                0 |
+   | loopy        |               2.08 |      0.882744 |        0 |                0 |
+   | -lambda      |               1.13 |      1.835495 |        0 |                0 |
+   | pcase-lambda |            slowest |      2.081928 |        0 |                0 |
