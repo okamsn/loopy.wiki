@@ -288,7 +288,7 @@
   These comparisons are made using macros listed in user Alphapapa’s useful
   [[https://github.com/alphapapa/emacs-package-dev-handbook#benchmarking][Emacs Package Dev Handbook]].  For completeness, they are copied below.
 
-  #+begin_src emacs-lisp :result silent
+  #+begin_src emacs-lisp :results silent
     (require 'cl-lib)
 
     ;;;###autoload
