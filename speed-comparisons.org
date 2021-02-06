@@ -1,16 +1,38 @@
+#+begin_center
+*NOTE*: This section is still a work in progress.  It can/should probably be expanded
+to compare to several other approaches.
+#+end_center
+
+This file contains benchmarks comparing ~cl-loop~, ~loopy~, some of the built-in
+C functions like ~mapcar~ and ~mapcan~, some of CL Lib’s functions like
+~cl-mapcar~ and ~cl-mapcan~, and some of [[https://github.com/magnars/dash.el][Dash’s functions]] like ~-map~ and
+~-mapcat~.
+
+In general, for simple cases, they can be sorted from fastest to slowest as
+1. C functions
+2. Dash’s functions (usually)
+3. ~loopy~ and ~cl-loop~.
+
+The C functions are fastest because they are in C, and Dash’s functions are
+faster because they try to be [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Standard-Properties.html][pure and side-effect free]] (which allows for better
+optimizations). ~loopy~ tries to follow the same logic as ~cl-loop~, so they are
+usually about the same speed.
+
+~loopy~ and ~cl-loop~ work best for more procedural (as opposed to functional)
+approaches, but come with some overhead for being good at that case.  If your
+working with simple functions, it might be best to use the built-in functions or
+Dash.  If working with complex functions or special forms like ~dolist~ or
+~dotimes~, it might be easier to use ~loopy~ or ~cl-loop~.
+
 * Table of Contents :TOC:
-- [[#speed-comparisons][Speed Comparisons]]
+- [[#benchmark-process][Benchmark Process]]
+- [[#benchmark-results][Benchmark Results]]
   - [[#for-clauses][For Clauses]]
   - [[#iteration-clauses][Iteration Clauses]]
   - [[#accumulation-clauses][Accumulation Clauses]]
   - [[#destructuring][Destructuring]]
 
-* Speed Comparisons
-
-  #+begin_center
-  *NOTE*: This section is still a work in progress.  It can/should probably be expanded
-  to compare to several other approaches.
-  #+end_center
+* Benchmark Process
 
   =loopy= tries to follow the same logic as =cl-loop=, but in being more
   flexible in some cases, it cannot always implement concepts as efficiently as
@@ -137,6 +159,8 @@
                                        0)))))
   #+end_src
 
+
+* Benchmark Results
 ** For Clauses
 
    The following clauses don’t have exact equivalents in Loopy, but most can be
