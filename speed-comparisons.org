@@ -22,7 +22,7 @@ usually about the same speed.
 approaches, but come with some overhead for being good at that case.  If your
 working with simple functions, it might be best to use the built-in functions or
 Dash.  If working with complex functions or special forms like ~dolist~ or
-~dotimes~, it might be easier to use ~loopy~ or ~cl-loop~.
+~dotimes~, your code might be easier to write with ~loopy~ or ~cl-loop~.
 
 * Table of Contents :TOC:
 - [[#benchmark-process][Benchmark Process]]
@@ -430,18 +430,22 @@ Dash.  If working with complex functions or special forms like ~dolist~ or
                    ("mapcar" (mapcar (lambda (i) (* (1+ i) 2)) l))
                    ("cl-mapcar" (cl-mapcar (lambda (i) (* (1+ i) 2)) l))
                    ("dash" (-map (lambda (i) (* (1+ i) 2)) l))
-                   ("anaphoric dash" (--map (* (1+ it) 2) l)))))
+                   ("anaphoric dash" (--map (* (1+ it) 2) l))
+                   ("dolist" (let ((result))
+                               (dolist (i l (nreverse result))
+                                 (push (* (1+ i) 2) result)))))))
      #+end_src
 
      #+RESULTS:
      | Form           | x faster than next | Total runtime | # of GCs | Total GC runtime |
      |----------------+--------------------+---------------+----------+------------------|
-     | loopy          |               1.17 |      0.810592 |        0 |                0 |
-     | mapcar         |               1.02 |      0.946154 |        0 |                0 |
-     | cl-loop        |               1.05 |      0.962415 |        0 |                0 |
-     | cl-mapcar      |               1.00 |      1.006698 |        0 |                0 |
-     | anaphoric dash |               1.50 |      1.011713 |        0 |                0 |
-     | dash           |            slowest |      1.516237 |        0 |                0 |
+     | dolist         |               1.27 |      0.669873 |        0 |                0 |
+     | cl-loop        |               1.05 |      0.849984 |        0 |                0 |
+     | loopy          |               1.09 |      0.896564 |        0 |                0 |
+     | mapcar         |               1.02 |      0.974399 |        0 |                0 |
+     | cl-mapcar      |               1.01 |      0.989138 |        0 |                0 |
+     | anaphoric dash |               1.43 |      0.995825 |        0 |                0 |
+     | dash           |            slowest |      1.425671 |        0 |                0 |
 
    - =append= and =nconc=:
 
