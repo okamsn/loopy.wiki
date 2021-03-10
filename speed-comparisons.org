@@ -495,7 +495,10 @@ Dash.  If working with complex functions or special forms like ~dolist~ or
    - =concat=:
 
      This difference might be because ~cl-loop~ uses ~cl-callf~, while ~loopy~
-     currently uses ~concat~ and ~setq~ in all cases.
+     currently uses ~concat~ and ~setq~ in all cases. ~seq-mapcat~ and ~mapconcat~ 
+     might be much faster because they only call ~concat~ once after mapping across all 
+     values. On the other hand, ~loopy~ and ~cl-loop~ currently call ~concat~ 
+     for each iteration.
 
      #+begin_src emacs-lisp
        (let ((l (make-list 100 (make-string 100 ?a))))
