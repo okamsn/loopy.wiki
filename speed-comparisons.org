@@ -495,51 +495,71 @@ Dash.  If working with complex functions or special forms like ~dolist~ or
    - =concat=:
 
      This difference might be because ~cl-loop~ uses ~cl-callf~, while ~loopy~
-     currently uses ~concat~ and ~setq~ in all cases. ~seq-mapcat~ and ~mapconcat~ 
-     might be much faster because they only call ~concat~ once after mapping across all 
-     values. On the other hand, ~loopy~ and ~cl-loop~ currently call ~concat~ 
-     for each iteration.
+     currently uses ~concat~ and ~setq~ in all cases.
+
+     ~seq-mapcat~ and ~mapconcat~ might be much faster because they only call
+     ~concat~ once after mapping across all values. On the other hand, ~loopy~
+     and ~cl-loop~ currently call ~concat~ for each iteration. On the other
+     hand, ~cl-loop~ calls ~concat~ for each iteration, as does ~loopy~ if the
+     accumulation variable is explicitly named.
 
      #+begin_src emacs-lisp
        (let ((l (make-list 100 (make-string 100 ?a))))
          (bench-multi
-           :times 10000
-           :forms (("cl-loop" (cl-loop for i in l
-                                       concat (capitalize i)))
-                   ("loopy" (loopy ((list i l)
-                                    (concat (capitalize i)))))
+           :times 1000
+           :forms (("cl-loop" (cl-loop for i in l concat (capitalize i)))
+                   ;; Here, `loopy' calls `concat' once:
+                   ("loopy implicit" (loopy (list i l) (concat (capitalize i))))
+                   ;; Here, `loopy', calls `concat' each iteration:
+                   ("loopy explicit" (loopy (list i l) (concat my-str (capitalize i))))
                    ("mapconcat" (mapconcat #'capitalize l "")) ; C function.
+                   ("concat" (apply #'concat (mapcar #'capitalize l)))
+                   ;; `cl-concatenate' is alias of `seq-concatenate'.
+                   ("cl-concatenate" (apply #'cl-concatenate 'string
+                                            (mapcar #'capitalize l)))
                    ("seq-macpcat" (seq-mapcat #'capitalize l 'string)))))
      #+end_src
 
      #+RESULTS:
-     | Form        | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |-------------+--------------------+---------------+----------+------------------|
-     | mapconcat   |               1.00 |      2.298754 |        0 |                0 |
-     | seq-macpcat |               3.62 |      2.301893 |        0 |                0 |
-     | loopy       |               1.02 |      8.341442 |        4 |         0.544723 |
-     | cl-loop     |            slowest |      8.539503 |        4 |         0.545793 |
+     | Form           | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |----------------+--------------------+---------------+----------+------------------|
+     | concat         |               1.01 |      0.235516 |        0 |                0 |
+     | cl-concatenate |               1.01 |      0.237146 |        0 |                0 |
+     | seq-macpcat    |               1.00 |      0.239688 |        0 |                0 |
+     | mapconcat      |               1.01 |      0.240340 |        0 |                0 |
+     | loopy implicit |               3.28 |      0.243335 |        0 |                0 |
+     | loopy explicit |               1.01 |      0.797231 |        0 |                0 |
+     | cl-loop        |            slowest |      0.803007 |        0 |                0 |
 
    - =vconcat=:
 
+     As with =concat= above, ~cl-loop~ calls ~concat~ for each iteration, while
+     other functions create a list of sequences and then call ~concat~ once.
+
      #+begin_src emacs-lisp
-       (let* ((l (make-list 10 (number-sequence 1 100))))
+       (let* ((l (make-list 100 (number-sequence 1 1000))))
          (bench-multi
            :times 1000
            :forms (("cl-loop" (cl-loop for i in l
                                        vconcat (cdr i)))
-                   ("loopy" (loopy ((list i l)
-                                    (vconcat (cdr i)))))
+                   ("loopy implicit" (loopy (list i l) (vconcat (cdr i))))
+                   ("loopy explicit" (loopy (list i l) (vconcat my-vect (cdr i))))
+                   ("vconcat" (apply #'vconcat (mapcar #'cdr l)))
+                   ("cl-concatenate" (apply #'cl-concatenate 'vector
+                                            (mapcar #'cdr l)))
                    ;; This concatenates once after the `cdr' of each list is gotten.
                    ("seq-macpcat" (seq-mapcat #'cdr l 'vector)))))
      #+end_src
 
      #+RESULTS:
-     | Form        | x faster than next | Total runtime | # of GCs | Total GC runtime |
-     |-------------+--------------------+---------------+----------+------------------|
-     | seq-macpcat |               4.13 |      0.007493 |        0 |                0 |
-     | loopy       |               1.05 |      0.030979 |        0 |                0 |
-     | cl-loop     |            slowest |      0.032640 |        0 |                0 |
+     | Form           | x faster than next | Total runtime | # of GCs | Total GC runtime |
+     |----------------+--------------------+---------------+----------+------------------|
+     | vconcat        |               1.00 |      0.425114 |        0 |                0 |
+     | seq-macpcat    |               1.00 |      0.425321 |        0 |                0 |
+     | cl-concatenate |               1.00 |      0.426510 |        0 |                0 |
+     | loopy implicit |              61.55 |      0.427345 |        0 |                0 |
+     | loopy explicit |               1.00 |     26.303019 |       37 |         4.140312 |
+     | cl-loop        |            slowest |     26.337261 |       37 |         4.138096 |
 
    - =count=:
 
