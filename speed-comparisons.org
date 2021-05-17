@@ -19,7 +19,7 @@ optimizations). ~loopy~ tries to follow the same logic as ~cl-loop~, so they are
 usually about the same speed.
 
 ~loopy~ and ~cl-loop~ work best for more procedural (as opposed to functional)
-approaches, but come with some overhead for being good at that case.  If your
+approaches, but come with some overhead for being good at that case.  If you're
 working with simple functions, it might be best to use the built-in functions or
 Dash.  If working with complex functions or special forms like ~dolist~ or
 ~dotimes~, your code might be easier to write with ~loopy~ or ~cl-loop~.
