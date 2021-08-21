@@ -1,7 +1,10 @@
 #+begin_center
-*NOTE*: This section is still a work in progress.  It can/should probably be expanded
-to compare to several other approaches.
+*NOTE*: This section is still a work in progress.  As `loopy` develops, these examples and results might become out of date. For the most up-to-date information, refer to the [[https://github.com/okamsn/loopy/blob/master/doc/loopy-doc.org][package's documentation]].
+
+Additionally, this information can/should probably be expanded to compare to several other approaches.
 #+end_center
+
+-----
 
 This file contains benchmarks comparing ~cl-loop~, ~loopy~, some of the built-in
 C functions like ~mapcar~ and ~mapcan~, some of CL Lib’s functions like
