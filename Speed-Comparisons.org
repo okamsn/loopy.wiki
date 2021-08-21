@@ -1,5 +1,5 @@
 #+begin_center
-*NOTE*: This section is still a work in progress.  As `loopy` develops, these examples and results might become out of date. For the most up-to-date information, refer to the [[https://github.com/okamsn/loopy/blob/master/doc/loopy-doc.org][package's documentation]].
+*NOTE*: As Loopy develops, these examples and results might become out of date. For the most up-to-date information, refer to [[https://github.com/okamsn/loopy/blob/master/doc/loopy-doc.org][this package's documentation]], which is installed with the package as the Info file =loopy=.
 
 Additionally, this information can/should probably be expanded to compare to several other approaches.
 #+end_center
