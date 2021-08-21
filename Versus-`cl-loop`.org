@@ -1,3 +1,7 @@
+*NOTE*: As Loopy develops, these examples and results might become out of date. For the most up-to-date information, refer to [[https://github.com/okamsn/loopy/blob/master/doc/loopy-doc.org][this package's documentation]], which is installed with the package as the Info file =loopy=.
+
+-----
+
 * Table of Contents :TOC:
 - [[#why-loopy][Why =loopy=?]]
 - [[#translating-from-cl-loop][Translating from ~cl-loop~]]
