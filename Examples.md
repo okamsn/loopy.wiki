@@ -1,3 +1,9 @@
+
+**NOTE**: As Loopy develops, these examples and results might become out of date. For the most up-to-date information, refer to [this package's documentation](https://github.com/okamsn/loopy/blob/master/doc/loopy-doc.org), which is installed with the package as the Info file `loopy`.
+
+
+-----
+
 Below are some examples on how one could use `loopy`. Feel free to add you own.
 
 -----
