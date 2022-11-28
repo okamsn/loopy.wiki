@@ -196,16 +196,13 @@ the section [[#for-clauses][For Clauses]] under /Translating .../ for the releva
 
 
 - =for VAR from EXPR1 to EXPR2 by EXPR3=: When using the keywords ("CL style"),
-  these expand to basically the same code.  When using the positional arguments,
-  ~loopy~ has to check the direction at run time, which results in slower code
-  via ~funcall~.
+  these expand to basically the same code.  When using the positional arguments
+  with variables (instead of printed numbers), ~loopy~ has to check the
+  direction at run time, which results in slower code via ~funcall~.
 
   It seems faster to be able to use the numbers directly in the code instead of
   creating variables.  In the table below, it is almost 69% slower to use
   variables.
-
-  Further, when using variables, ~loopy~ currently checks arguments at run time.
-  This might be removed in the future.
 
   Interestingly, even when running the same number of steps, it seems that
   stepping by 1 is faster than by other increments.
@@ -239,18 +236,18 @@ the section [[#for-clauses][For Clauses]] under /Translating .../ for the releva
   #+RESULTS:
   | Form                         | x faster than next | Total runtime | # of GCs | Total GC runtime |
   |------------------------------+--------------------+---------------+----------+------------------|
-  | loopy python-style by 1      |               1.00 |      0.263491 |        0 |                0 |
-  | cl-loop                      |               1.00 |      0.263601 |        0 |                0 |
-  | cl-loop by 1                 |               1.00 |      0.264252 |        0 |                0 |
-  | loopy cl-style               |               1.01 |      0.264318 |        0 |                0 |
-  | loopy python-style           |               1.00 |      0.266192 |        0 |                0 |
-  | loopy cl-style by 1          |               1.48 |      0.266537 |        0 |                0 |
-  | loopy python-style by 3      |               1.00 |      0.393190 |        0 |                0 |
-  | loopy cl-style by 3          |               1.00 |      0.393753 |        0 |                0 |
-  | cl-loop by 3                 |               1.10 |      0.394945 |        0 |                0 |
-  | cl-loop with vars            |               1.02 |      0.432582 |        0 |                0 |
-  | loopy cl-style with vars     |               1.57 |      0.441276 |        0 |                0 |
-  | loopy python-style with vars |            slowest |      0.692759 |        0 |                0 |
+  | loopy python-style           |               1.00 |      0.262468 |        0 |                0 |
+  | cl-loop by 1                 |               1.00 |      0.262500 |        0 |                0 |
+  | loopy cl-style               |               1.00 |      0.262936 |        0 |                0 |
+  | loopy cl-style by 1          |               1.00 |      0.263450 |        0 |                0 |
+  | loopy python-style by 1      |               1.00 |      0.263473 |        0 |                0 |
+  | cl-loop                      |               1.49 |      0.263483 |        0 |                0 |
+  | loopy python-style by 3      |               1.00 |      0.392483 |        0 |                0 |
+  | loopy cl-style by 3          |               1.00 |      0.392819 |        0 |                0 |
+  | cl-loop by 3                 |               1.10 |      0.393508 |        0 |                0 |
+  | cl-loop with vars            |               1.00 |      0.431381 |        0 |                0 |
+  | loopy cl-style with vars     |               1.59 |      0.432137 |        0 |                0 |
+  | loopy python-style with vars |            slowest |      0.688223 |        0 |                0 |
 
 - =for VAR in LIST by FUNCTION=:
 
