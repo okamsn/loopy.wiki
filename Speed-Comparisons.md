@@ -1,14 +1,3 @@
-
-# Table of Contents
-
-1.  [Table of Contents](#org331b6f8):
-2.  [Benchmark Process](#orgf962383)
-3.  [Benchmark Results](#org3dafc68)
-    1.  [For Clauses](#orgc19f6ee)
-    2.  [Iteration Clauses](#org41326be)
-    3.  [Accumulation Clauses](#org9ee8751)
-    4.  [Destructuring](#org4fb1a4d)
-
 <div class="org-center">
 <p>
 <b>NOTE</b>: As Loopy develops, these examples and results might become out of
@@ -52,19 +41,6 @@ respective iteration command is run.  This consistency is deemed useful for
 predictability, but can require extra variables and assignments, making it
 slower and not directly comparable to what `cl-loop` is doing.  Regardless,
 `loopy` is usually about the same speed if not faster.
-
-
-<a id="org331b6f8"></a>
-
-# Table of Contents     :TOC:
-
--   [BROKEN LINK: benchmark-process]
--   [BROKEN LINK: benchmark-results]
-    -   [BROKEN LINK: for-clauses]
-    -   [BROKEN LINK: iteration-clauses]
-    -   [BROKEN LINK: accumulation-clauses]
-    -   [BROKEN LINK: destructuring]
-
 
 <a id="orgf962383"></a>
 
